@@ -40,12 +40,12 @@ jobs:
         fi
       shell: bash
 
-    # Build and install run in a single VM step. The Hurd VM only has SCP
-    # available for copying files out, so each phase's log is explicitly
-    # copied back after the phase runs (success or failure). The final
-    # exit propagates any failure so the workflow status reflects it.
+    # Build and install run in a single VM step. hurd-vm runs 'run' with sh
+    # under 'set -eu'. With hurd-vm v2 the work tree is copied back to the
+    # runner even when 'run' fails, so the log files written below can be
+    # uploaded by the later steps whether the build passes or fails.
     - name: Build and Install in Debian GNU/Hurd VM
-      uses: spk121/hurd-vm@v1
+      uses: spk121/hurd-vm@v2
       with:
         sync: scp
         cpu: 4
@@ -75,55 +75,41 @@ jobs:
             curl \
             autopoint
         run: |
-          set -u
           export LANG=C.UTF-8
-          mkdir -p "$(pwd)/app"
+          mkdir -p app
           cd guile
 
-          set -o pipefail
+          # Each phase streams its output to the job log and to guile/<log>.
+          # The first failing phase stops the script with its exit status;
+          # hurd-vm v2 still copies the work tree (and so the logs) back to
+          # the runner before failing the step, so the uploads below find them.
+          phase () {
+            log=$1
+            shift
+            echo "=== $*"
+            { rc=0; "$@" || rc=$?; echo "$rc" > "$log.rc"; } 2>&1 | tee "$log"
+            rc=$(cat "$log.rc")
+            rm -f "$log.rc"
+            if [ "$rc" -ne 0 ]; then
+              echo "=== failed with status $rc: $* (see guile/$log)"
+              exit "$rc"
+            fi
+          }
 
-          # Configure phase
-          ./autogen.sh 2>&1 | tee configure.log
-          autogen_exit=$?
-          ./configure CFLAGS="-g -O2 -Wall" --prefix="$(pwd)/../app" --enable-mini-gmp 2>&1 | tee -a configure.log
-          configure_exit=$?
+          phase autogen.log ./autogen.sh
+          phase configure.log ./configure CFLAGS="-g -O2 -Wall" --prefix="$(pwd)/../app" --enable-mini-gmp
+          phase build.log make -j"$(nproc)" V=1
+          phase install.log make install V=1
 
-          # Copy configure logs back regardless of outcome
-          scp configure.log . 2>/dev/null || true
-          scp config.log . 2>/dev/null || true
-
-          # Build phase (only if configure succeeded)
-          build_exit=0
-          if [ $autogen_exit -eq 0 ] && [ $configure_exit -eq 0 ]; then
-            make -j"$(nproc)" V=1 2>&1 | tee build.log
-            build_exit=$?
-          fi
-          scp build.log . 2>/dev/null || true
-
-          # Install phase (only if build succeeded)
-          install_exit=0
-          if [ $build_exit -eq 0 ]; then
-            make install V=1 2>&1 | tee install.log
-            install_exit=$?
-          fi
-          scp install.log . 2>/dev/null || true
-
-          # Verify installation
-          if [ $install_exit -eq 0 ]; then
-            export PATH="$(pwd)/../app/bin:$PATH"
-            ls -la "$(pwd)/../app/bin/"
-            echo "--- guile --version ---"
-            guile --version
-            echo "--- guile-config info ---"
-            guile-config info || true
-            echo "--- evaluate (display (+ 1 2)) ---"
-            guile -c '(display (+ 1 2)) (newline)'
-          fi
-
-          # Propagate any failure
-          if [ $autogen_exit -ne 0 ] || [ $configure_exit -ne 0 ] || [ $build_exit -ne 0 ] || [ $install_exit -ne 0 ]; then
-            exit 1
-          fi
+          # Verify the installation
+          export PATH="$(pwd)/../app/bin:$PATH"
+          ls -la "$(pwd)/../app/bin/"
+          echo "--- guile --version ---"
+          guile --version
+          echo "--- guile-config info ---"
+          guile-config info || true
+          echo "--- evaluate (display (+ 1 2)) ---"
+          guile -c '(display (+ 1 2)) (newline)'
 
     - name: Upload Configure Log
       if: success() || failure()
@@ -131,8 +117,7 @@ jobs:
       with:
         name: configure-log
         path: |
-          configure.log
-          config.log
+          guile/autogen.log
           guile/configure.log
           guile/config.log
         if-no-files-found: ignore
@@ -143,7 +128,6 @@ jobs:
       with:
         name: build-log
         path: |
-          build.log
           guile/build.log
         if-no-files-found: ignore
 
@@ -152,8 +136,7 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: install-log
+
         path: |
-          install.log
           guile/install.log
         if-no-files-found: ignore
-
