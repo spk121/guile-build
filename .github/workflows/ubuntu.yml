@@ -116,10 +116,7 @@ jobs:
           guile/test-suite/standalone/*.log
         if-no-files-found: ignore
 
-  # Publish a status badge and a test-summary panel to the "badges" branch
-  # of this repository. This is a separate job so that the build job, which
-  # runs code cloned from elsewhere, keeps a read-only token.
-  #
+  # Publish a status badge and a test-summary panel to the "badges" branch.
   # Only the default build (Codeberg, default branch) publishes: manual runs
   # of other repositories or refs would otherwise overwrite the daily badge.
   badges:
@@ -128,40 +125,10 @@ jobs:
     if: >-
       !cancelled() && (github.event_name == 'schedule' ||
       (inputs.repository == 'https://codeberg.org/guile/guile.git' && inputs.ref == ''))
-    runs-on: ubuntu-latest
     permissions:
       contents: write
-    steps:
-    - name: Check out the summary script
-      uses: actions/checkout@v7
-      with:
-        sparse-checkout: .github/scripts
-        persist-credentials: false
-
-    - name: Download logs
-      uses: actions/download-artifact@v8
-      with:
-        path: logs
-        merge-multiple: true
-
-    - name: Summarize the build
-      id: summary
-      run: .github/scripts/test-summary.sh "${{ needs.build.result }}" logs
-      shell: bash
-
-    - name: Status badge
-      uses: spk121/badgemaker@v1
-      with:
-        label: Ubuntu
-        status: ${{ steps.summary.outputs.status }}
-        color: ${{ steps.summary.outputs.color }}
-        directory: daily
-        filename: ubuntu.svg
-
-    - name: Test summary panel
-      uses: spk121/badgemaker@v1
-      with:
-        type: text
-        text: ${{ steps.summary.outputs.panel }}
-        directory: daily
-        filename: ubuntu-check.svg
+    uses: ./.github/workflows/badges.yml
+    with:
+      label: Ubuntu
+      name: ubuntu
+      result: ${{ needs.build.result }}

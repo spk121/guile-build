@@ -138,3 +138,19 @@ jobs:
           guile/test-suite/standalone/*.log
         if-no-files-found: ignore
 
+  # Publish a status badge and a test-summary panel to the "badges" branch.
+  # Only the default build (Codeberg, default branch) publishes: manual runs
+  # of other repositories or refs would otherwise overwrite the daily badge.
+  badges:
+    name: Badges
+    needs: build
+    if: >-
+      !cancelled() && (github.event_name == 'schedule' ||
+      (inputs.repository == 'https://codeberg.org/guile/guile.git' && inputs.ref == ''))
+    permissions:
+      contents: write
+    uses: ./.github/workflows/badges.yml
+    with:
+      label: FreeBSD
+      name: freebsd
+      result: ${{ needs.build.result }}

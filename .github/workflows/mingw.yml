@@ -118,6 +118,13 @@ jobs:
         make check V=1 2>&1 | tee check.log
       shell: msys2 -o igncr '{0}'
 
+    # needs.build.result covers every matrix entry, so record this entry's
+    # own result for the badges job.
+    - name: Record result
+      if: success() || failure()
+      run: mkdir -p guile && echo "${{ job.status }}" > guile/result.txt
+      shell: bash
+
     - name: Upload Check Log
       if: success() || failure()
       uses: actions/upload-artifact@v7
@@ -125,6 +132,33 @@ jobs:
         name: check-log-${{matrix.sys}}-${{matrix.env}}-${{matrix.jit_tag}}
         path: |
           guile/check.log
+          guile/result.txt
           guile/test-suite/tests/*.log
           guile/test-suite/standalone/*.log
         if-no-files-found: ignore
+
+  # Publish a status badge and a test-summary panel to the "badges" branch.
+  # Only the default build (Codeberg, default branch) publishes: manual runs
+  # of other repositories or refs would otherwise overwrite the daily badge.
+  badges:
+    name: Badges
+    needs: build
+    if: >-
+      !cancelled() && (github.event_name == 'schedule' ||
+      (inputs.repository == 'https://codeberg.org/guile/guile.git' && inputs.ref == ''))
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sys: MINGW64, env: x86_64,       jit_tag: jit-no,  label: MINGW64,    name: mingw64 }
+          - { sys: UCRT64,  env: ucrt-x86_64,  jit_tag: jit-no,  label: UCRT64,     name: ucrt64 }
+          - { sys: UCRT64,  env: ucrt-x86_64,  jit_tag: jit-yes, label: UCRT64 JIT, name: ucrt64-jit }
+          - { sys: CLANG64, env: clang-x86_64, jit_tag: jit-no,  label: CLANG64,    name: clang64 }
+    uses: ./.github/workflows/badges.yml
+    with:
+      label: ${{ matrix.label }}
+      name: ${{ matrix.name }}
+      result: ${{ needs.build.result }}
+      artifacts: '*-log-${{ matrix.sys }}-${{ matrix.env }}-${{ matrix.jit_tag }}'
