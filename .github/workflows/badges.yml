@@ -1,0 +1,95 @@
+name: Badges
+
+# Reusable workflow: publishes a status badge and a test-summary panel for a
+# 'check' workflow to the "badges" branch, as daily/<name>.svg and
+# daily/<name>-check.svg, using badgemaker.
+#
+# Call it from a job that needs the build job, so that the build job (which
+# runs code cloned from elsewhere) keeps a read-only token:
+#
+#   badges:
+#     needs: build
+#     if: ...
+#     permissions:
+#       contents: write
+#     uses: ./.github/workflows/badges.yml
+#     with:
+#       label: Alpine
+#       name: alpine
+#       result: ${{ needs.build.result }}
+#
+# The build job must upload its autogen/configure, build and check logs as
+# artifacts (configure.log, build.log, check.log). A matrix build, whose
+# needs.<job>.result covers all its entries, should also write its own
+# job.status to result.txt in one of its artifacts and pass 'artifacts' to
+# pick that entry's artifacts; result.txt then takes precedence over 'result'.
+
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Left side of the badge, e.g. Alpine
+        required: true
+        type: string
+      name:
+        description: Base name of the SVG files, e.g. alpine
+        required: true
+        type: string
+      result:
+        description: The build job's result (needs.<job>.result)
+        required: true
+        type: string
+      artifacts:
+        description: Pattern of the artifacts to download (default all)
+        required: false
+        type: string
+        default: '*'
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - name: Check out the summary script
+      uses: actions/checkout@v7
+      with:
+        sparse-checkout: .github/scripts
+        persist-credentials: false
+
+    - name: Download logs
+      uses: actions/download-artifact@v8
+      with:
+        pattern: ${{ inputs.artifacts }}
+        path: logs
+        merge-multiple: true
+
+    - name: Summarize the build
+      id: summary
+      env:
+        RESULT: ${{ inputs.result }}
+      run: |
+        if [ -f logs/result.txt ]; then
+          RESULT=$(tr -d ' \r\n' < logs/result.txt)
+        fi
+        echo "Result: $RESULT"
+        .github/scripts/test-summary.sh "$RESULT" logs
+      shell: bash
+
+    - name: Status badge
+      uses: spk121/badgemaker@v1
+      with:
+        label: ${{ inputs.label }}
+        status: ${{ steps.summary.outputs.status }}
+        color: ${{ steps.summary.outputs.color }}
+        directory: daily
+        filename: ${{ inputs.name }}.svg
+
+    - name: Test summary panel
+      uses: spk121/badgemaker@v1
+      with:
+        type: text
+        text: ${{ steps.summary.outputs.panel }}
+        directory: daily
+        filename: ${{ inputs.name }}-check.svg

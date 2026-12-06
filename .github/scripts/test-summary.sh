@@ -40,7 +40,7 @@ done
 # Missing values (a block cut off mid-way) are left empty.
 summaries=
 if [ -f "$logdir/check.log" ]; then
-  summaries=$(tr -d '\000' < "$logdir/check.log" | sed 's/\x1b\[[0-9;]*m//g' | awk '
+  summaries=$(tr -d '\000\r' < "$logdir/check.log" | sed 's/\x1b\[[0-9;]*m//g' | awk '
     /^Testsuite summary for / { n++; next }
     n && /^# (TOTAL|PASS|SKIP|XFAIL|FAIL|XPASS|ERROR):/ {
       key = $2; sub(/:$/, "", key); v[n, key] = $3
