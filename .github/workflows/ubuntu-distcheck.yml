@@ -34,6 +34,7 @@ jobs:
       run: |
         git clone "$REPO_URL" --depth=1
         if [ -n "$REPO_REF" ]; then
+          cd guile
           git fetch --depth=1 origin "$REPO_REF"
           git checkout "$REPO_REF"
         fi
