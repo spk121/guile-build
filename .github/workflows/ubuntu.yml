@@ -74,7 +74,7 @@ jobs:
 
     - name: Upload Configure Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: configure-log
         path: |
@@ -91,7 +91,7 @@ jobs:
 
     - name: Upload Build Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: build-log
         path: guile/build.log
@@ -107,7 +107,7 @@ jobs:
 
     - name: Upload Check Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: check-log
         path: |
@@ -133,13 +133,13 @@ jobs:
       contents: write
     steps:
     - name: Check out the summary script
-      uses: actions/checkout@v5
+      uses: actions/checkout@v7
       with:
         sparse-checkout: .github/scripts
         persist-credentials: false
 
     - name: Download logs
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         path: logs
         merge-multiple: true

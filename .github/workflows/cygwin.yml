@@ -44,13 +44,13 @@ jobs:
       shell: pwsh
 
     - name: Cache Cygwin packages
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       with:
         path: C:\cygwin-packages
         key: cygwin-${{ runner.os }}-${{ hashFiles('.github/workflows/**') }}
 
     - name: Install Cygwin
-      uses: cygwin/cygwin-install-action@v4
+      uses: cygwin/cygwin-install-action@v7
       with:
         packages: >-
           autoconf automake make libtool flex gperf
@@ -74,7 +74,7 @@ jobs:
 
     - name: Upload Configure Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: configure-log
         path: |
@@ -91,7 +91,7 @@ jobs:
 
     - name: Upload Build Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: build-log
         path: guile/build.log
@@ -107,7 +107,7 @@ jobs:
 
     - name: Upload Check Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: check-log
         path: |
