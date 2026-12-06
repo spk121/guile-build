@@ -122,7 +122,7 @@ jobs:
 
     - name: Upload Configure Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: configure-log
         path: |
@@ -132,7 +132,7 @@ jobs:
 
     - name: Upload Build Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: build-log
         path: guile/build.log
@@ -140,7 +140,7 @@ jobs:
 
     - name: Upload Install Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: install-log
         path: guile/install.log

@@ -74,7 +74,7 @@ jobs:
 
     - name: Upload Configure Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: configure-log
         path: |
@@ -91,7 +91,7 @@ jobs:
 
     - name: Upload Build Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: build-log
         path: guile/build.log
@@ -106,7 +106,7 @@ jobs:
 
     - name: Upload Distcheck Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: distcheck-log
         path: |
@@ -139,7 +139,7 @@ jobs:
 
     - name: Upload Dist Configure Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: dist-configure-log
         path: |
@@ -156,7 +156,7 @@ jobs:
 
     - name: Upload Dist Build Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: dist-build-log
         path: dist-verify/guile-*/dist-build.log
@@ -171,7 +171,7 @@ jobs:
 
     - name: Upload Dist Check Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: dist-check-log
         path: |
@@ -189,7 +189,7 @@ jobs:
 
     - name: Upload Dist Make Log
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: dist-make-log
         path: dist-verify/guile-*/dist-make.log
@@ -208,7 +208,7 @@ jobs:
 
     - name: Upload Source Package
       if: success() || failure()
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         name: pkg-ubuntu-dist-verify
         path: |
