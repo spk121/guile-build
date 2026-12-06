@@ -167,9 +167,8 @@ jobs:
       run: .github/scripts/test-summary.sh "${{ needs.build.result }}" logs
       shell: bash
 
-    # Pinned to a commit until badgemaker has a v1 tag.
     - name: Status badge
-      uses: spk121/badgemaker@194b05af10ec826e761a72f4f7c627741fa42c09
+      uses: spk121/badgemaker@v1
       with:
         label: Hurd
         status: ${{ steps.summary.outputs.status }}
@@ -178,7 +177,7 @@ jobs:
         filename: hurd.svg
 
     - name: Test summary panel
-      uses: spk121/badgemaker@194b05af10ec826e761a72f4f7c627741fa42c09
+      uses: spk121/badgemaker@v1
       with:
         type: text
         text: ${{ steps.summary.outputs.panel }}
