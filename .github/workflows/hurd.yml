@@ -134,9 +134,9 @@ jobs:
           guile/test-suite/**/*.log
         if-no-files-found: ignore
 
-  # Publish a status badge and a test-totals panel to the "badges" branch of
-  # this repository. This is a separate job so that the build job, which runs
-  # code cloned from elsewhere, keeps a read-only token.
+  # Publish a status badge and a test-summary panel to the "badges" branch
+  # of this repository. This is a separate job so that the build job, which
+  # runs code cloned from elsewhere, keeps a read-only token.
   #
   # Only the default build (Codeberg, default branch) publishes: manual runs
   # of other repositories or refs would otherwise overwrite the daily badge.
@@ -150,52 +150,21 @@ jobs:
     permissions:
       contents: write
     steps:
+    - name: Check out the summary script
+      uses: actions/checkout@v5
+      with:
+        sparse-checkout: .github/scripts
+        persist-credentials: false
+
     - name: Download logs
       uses: actions/download-artifact@v6
       with:
         path: logs
         merge-multiple: true
 
-    # The last log that exists names the phase that failed (each phase writes
-    # its log before running). If only the test suite failed, count the
-    # failures and errors in the last "Totals" block of check-guile.log.
-    - name: Work out the status
-      id: status
-      env:
-        RESULT: ${{ needs.build.result }}
-      run: |
-        color=
-        case "$RESULT" in
-          success) status=passing ;;
-          *)
-            phase=
-            for p in check build configure autogen; do
-              if [ -f "logs/$p.log" ]; then phase=$p; break; fi
-            done
-            if [ "$phase" = check ] && [ -f logs/check-guile.log ]; then
-              set -- $(tr -d '\0' < logs/check-guile.log | awk '
-                /^Totals for this test run/ { found = 1; f = 0; e = 0 }
-                found && /^failures:/ { f = $2 }
-                found && /^errors:/   { e = $2 }
-                END { if (found) print f, e }')
-              if [ $# -eq 2 ] && [ "$1$2" != 00 ]; then
-                fs=failures; [ "$1" = 1 ] && fs=failure
-                es=errors; [ "$2" = 1 ] && es=error
-                status="$1 $fs, $2 $es"; color='#d4a72c'
-              elif [ $# -eq 2 ]; then
-                status="check failed"
-              else
-                status="check crashed"
-              fi
-            elif [ -n "$phase" ]; then
-              status="$phase failed"
-            else
-              status=failure
-            fi ;;
-        esac
-        echo "Status: $status"
-        echo "status=$status" >> "$GITHUB_OUTPUT"
-        echo "color=$color" >> "$GITHUB_OUTPUT"
+    - name: Summarize the build
+      id: summary
+      run: .github/scripts/test-summary.sh "${{ needs.build.result }}" logs
       shell: bash
 
     # Pinned to a commit until badgemaker has a v1 tag.
@@ -203,19 +172,15 @@ jobs:
       uses: spk121/badgemaker@194b05af10ec826e761a72f4f7c627741fa42c09
       with:
         label: Hurd
-        status: ${{ steps.status.outputs.status }}
-        color: ${{ steps.status.outputs.color }}
+        status: ${{ steps.summary.outputs.status }}
+        color: ${{ steps.summary.outputs.color }}
         directory: daily
         filename: hurd.svg
 
-    - name: Test totals panel
+    - name: Test summary panel
       uses: spk121/badgemaker@194b05af10ec826e761a72f4f7c627741fa42c09
       with:
         type: text
-        text-file: logs/check-guile.log
-        start-pattern: '^Totals for this test run'
-        max-lines: 10
-        missing-text: Tests did not run
-        no-match-text: Test run did not finish
+        text: ${{ steps.summary.outputs.panel }}
         directory: daily
         filename: hurd-check.svg
