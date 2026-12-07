@@ -3,6 +3,6 @@
   <text font-family="DejaVu Sans Mono,Consolas,Menlo,monospace" font-size="13" fill="#fff">
     <tspan x="8" y="24" xml:space="preserve" style="white-space: pre;">             TOTAL    PASS  SKIP XFAIL  FAIL XPASS ERROR</tspan>
     <tspan x="8" y="40" xml:space="preserve" style="white-space: pre;">standalone      46      46     0     0     0     0     0</tspan>
-    <tspan x="8" y="56" xml:space="preserve" style="white-space: pre;">test-suite  765414  764815   575    24     0     0     0</tspan>
+    <tspan x="8" y="56" xml:space="preserve" style="white-space: pre;">test-suite  765414  764814   576    24     0     0     0</tspan>
   </text>
 </svg>
