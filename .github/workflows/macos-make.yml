@@ -2,7 +2,7 @@ name: MacOS Build
 
 on:
   schedule:
-    - cron: '0 9 * * *'  # Daily at 09:00 UTC
+    - cron: '0 9 * * 3'  # Wednesday at 09:00 UTC
   workflow_dispatch:
     inputs:
       repository:
