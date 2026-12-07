@@ -58,6 +58,12 @@ jobs:
         sed
         gdb
         elfutils
+        glibc-langpack-en
+
+    - name: Set UTF-8 locale
+      run: |
+        echo "LANG=en_US.utf8" >> "$GITHUB_ENV"
+        echo "LC_ALL=en_US.utf8" >> "$GITHUB_ENV"
 
     - name: Clone source repository
       env:
@@ -80,7 +86,7 @@ jobs:
     - name: Configure
       run: |
         set -o pipefail
-        export LANG=C.UTF-8 TERM=dumb VERBOSE=true TZ=America/Los_Angeles
+        export TERM=dumb VERBOSE=true TZ=America/Los_Angeles
         cd guile
         ./autogen.sh 2>&1 | tee configure.log
         ./configure \
