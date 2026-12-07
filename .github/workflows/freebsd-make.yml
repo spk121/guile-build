@@ -2,7 +2,7 @@ name: FreeBSD Build
 
 on:
   schedule:
-    - cron: '0 13 * * *'  # Daily at 13:00 UTC
+    - cron: '0 13 * * 4'  # Thursday at 13:00 UTC
   workflow_dispatch:
     inputs:
       repository:

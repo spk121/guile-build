@@ -2,7 +2,7 @@ name: Cygwin Build
 
 on:
   schedule:
-    - cron: '0 8 * * *'  # Daily at 08:00 UTC
+    - cron: '0 8 * * 2'  # Tuesday at 08:00 UTC
   workflow_dispatch:
     inputs:
       repository:

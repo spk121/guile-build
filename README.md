@@ -1,6 +1,6 @@
 # Guile CI
 
-Continuous integration workflows for [GNU Guile](https://www.gnu.org/software/guile/), running daily builds across a range of platforms and configurations.
+Continuous integration workflows for [GNU Guile](https://www.gnu.org/software/guile/), running weekly builds across a range of platforms and configurations.
 
 ## Build Status
 
@@ -22,13 +22,13 @@ The columns correspond to build stages:
 
 - **make** — `autogen.sh` → `configure` → `make` only; the test suite is not run.
 - **check** — `autogen.sh` → `configure` → `make` → `make check`. The badge is green only when the test suite passes end-to-end.
-  The badge says which phase failed, or how many tests failed, and a table below it shows the results of the two test suites (`standalone` and `test-suite`). These are made by [badgemaker](https://github.com/spk121/badgemaker) and stored in the [`badges`](https://github.com/spk121/guile-build/tree/badges) branch; they are updated by the daily build of Codeberg's default branch.
+  The badge says which phase failed, or how many tests failed, and a table below it shows the results of the two test suites (`standalone` and `test-suite`). These are made by [badgemaker](https://github.com/spk121/badgemaker) and stored in the [`badges`](https://github.com/spk121/guile-build/tree/badges) branch; they are updated by the scheduled build of Codeberg's default branch.
 - **distcheck** — `make distcheck`, which builds a distribution tarball and verifies it can be unpacked, configured, built, and tested in a clean tree.
 - **dist verify** — runs `make distcheck`, then independently unpacks the produced tarball, configures and builds it from scratch, runs the test suite, and produces a fresh `make dist` tarball from the unpacked source. This catches issues where a tarball builds inside `distcheck`'s sandboxed environment but not in a normal user-style workflow.
 
 ## About
 
-These workflows build and test [GNU Guile](https://www.gnu.org/software/guile/) on a variety of platforms, sourcing the code from [Codeberg](https://codeberg.org/guile/guile) by default. All workflows run daily on a schedule, and can also be triggered manually with a choice of source repository (Codeberg or GitHub) and a specific branch, tag, or commit.
+These workflows build and test [GNU Guile](https://www.gnu.org/software/guile/) on a variety of platforms, sourcing the code from [Codeberg](https://codeberg.org/guile/guile) by default. The build workflows run weekly on a schedule, and can also be triggered manually with a choice of source repository (Codeberg or GitHub) and a specific branch, tag, or commit.
 
 ### Platform coverage
 
@@ -44,19 +44,15 @@ The build matrix covers a deliberately wide range of environments:
 
 ### Schedule
 
-Daily builds are staggered through the day (UTC) to avoid all workflows starting at once:
+Weekly builds are staggered across the week (UTC):
 
-- 07:00 to 08:00 — Ubuntu x86_64: make, check, distcheck, and dist-verify
-- 08:00 to 09:00 — Cygwin: make, check, and distcheck
-- 09:00 to 10:00 — MacOS: make and check
-- 10:00 to 11:00 — MSYS: make and check
-- 12:00 to 13:00 — MinGW: make and check
-- 13:00 to 14:00 — FreeBSD: make and check
-- 14:00 to 15:00 — Debian GNU/Hurd: make and check
-- 15:00 to 16:00 — Ubuntu ARM64: check
-- 16:00 to 17:00 — Alpine: make and check
-- 17:00 to 18:00 — OpenBSD: make and check
-- 18:00 to 19:00 — Fedora: make and check
+- Monday: Ubuntu x86_64 make, check, distcheck, and dist-verify at 07:00, 07:15, 07:30, and 07:45; Ubuntu ARM64 check at 15:15
+- Tuesday: Cygwin make, check, and distcheck at 08:00, 08:15, and 08:30; MSYS make and check at 10:00 and 10:15; MinGW make and check at 12:00 and 12:15
+- Wednesday: MacOS make and check at 09:00 and 09:15
+- Thursday: FreeBSD make and check at 13:00 and 13:15
+- Friday: OpenBSD make and check at 17:00 and 17:15
+- Saturday: Debian GNU/Hurd make and check at 14:00 and 14:15
+- Sunday: Alpine make and check at 16:00 and 16:15; Fedora make and check at 18:00 and 18:15
 
 ### Manual runs
 
