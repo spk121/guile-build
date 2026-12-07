@@ -24,11 +24,22 @@ jobs:
   build:
     name: Build and Install
     runs-on: ubuntu-latest
-    container: fedora:latest
     timeout-minutes: 60
     permissions:
       contents: read
+    defaults:
+      run:
+        shell: docker exec --env GITHUB_ENV --env GITHUB_WORKSPACE --env LANG --env LC_ALL --env REPO_URL --env REPO_REF --env PATH --env LD_LIBRARY_PATH guile-fedora bash --noprofile --norc -e -o pipefail {0}
     steps:
+    - name: Start Fedora container
+      run: |
+        docker run --detach --name guile-fedora \
+          --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+          --volume "$RUNNER_TEMP:$RUNNER_TEMP:ro" \
+          --workdir "$GITHUB_WORKSPACE" \
+          fedora:latest sleep infinity
+      shell: bash
+
     - name: Install packages
       run: >-
         dnf install -y
@@ -57,6 +68,7 @@ jobs:
         coreutils
         sed
         gdb
+        file
         elfutils
         glibc-langpack-en
 
@@ -64,6 +76,8 @@ jobs:
       run: |
         echo "LANG=en_US.utf8" >> "$GITHUB_ENV"
         echo "LC_ALL=en_US.utf8" >> "$GITHUB_ENV"
+        echo "CORE_CAPTURE_SINCE=$(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_ENV"
+      shell: bash
 
     - name: Clone source repository
       env:
@@ -76,12 +90,10 @@ jobs:
           git fetch --depth=1 origin "$REPO_REF"
           git checkout "$REPO_REF"
         fi
-      shell: bash
 
     - name: Prepare install prefix
       run: |
         mkdir -p /app
-      shell: bash
 
     - name: Configure
       run: |
@@ -95,7 +107,6 @@ jobs:
           --enable-jit=no \
           --prefix=/app \
           2>&1 | tee -a configure.log
-      shell: bash
 
     - name: Upload Configure Log
       if: success() || failure()
@@ -139,7 +150,6 @@ jobs:
 
         echo "kernel.core_pattern: $(cat /proc/sys/kernel/core_pattern 2>/dev/null || echo unavailable)" >> "$setup_log"
         echo "kernel.core_uses_pid: $(cat /proc/sys/kernel/core_uses_pid 2>/dev/null || echo unavailable)" >> "$setup_log"
-      shell: bash
 
     - name: Build
       id: build
@@ -148,7 +158,6 @@ jobs:
         ulimit -c unlimited
         cd guile
         make -j"$(nproc)" V=1 2>&1 | tee build.log
-      shell: bash
 
     - name: Debug bootstrap compilation
       if: failure() && steps.build.outcome == 'failure'
@@ -162,7 +171,7 @@ jobs:
         fi
         GUILE_BOOTSTRAP_STAGE=stage0 \
           LD_LIBRARY_PATH="$(pwd)/../libguile/.libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-          ../meta/build-env timeout 120 gdb --batch --quiet \
+          ../meta/build-env timeout --signal=INT --kill-after=30s 120s gdb --batch --quiet \
           -ex 'set pagination off' \
           -ex 'handle SIGPWR nostop noprint pass' \
           -ex 'handle SIGXCPU nostop noprint pass' \
@@ -174,7 +183,6 @@ jobs:
           compile --target="$host" -W0 -O1 -L "$(pwd)/../module" \
           -o ice-9/eval.go ../module/ice-9/eval.scm \
           2>&1 | tee ../crash-diagnostics/bootstrap-gdb.log || true
-      shell: bash
 
     - name: Upload Build Log
       if: success() || failure()
@@ -190,6 +198,30 @@ jobs:
         ulimit -c unlimited
         cd guile
         make install V=1 2>&1 | tee install.log
+
+    - name: Export Host Core Dump
+      if: failure()
+      run: |
+        set -o pipefail
+        # Keep host journals and other core dumps out of the build container.
+        diag_dir="$(mktemp -d)"
+        mkdir -p "$diag_dir/cores"
+        if command -v coredumpctl >/dev/null 2>&1; then
+          # Only export a dump if this build produced one; dump itself ignores --since.
+          if sudo coredumpctl --all --since="${CORE_CAPTURE_SINCE:-today}" list --no-pager COREDUMP_COMM=guile \
+            > "$diag_dir/coredumpctl-list.log" 2>&1; then
+            sudo coredumpctl --all -1 info --no-pager COREDUMP_COMM=guile > "$diag_dir/coredumpctl-info.log" 2>&1 || true
+            if ! sudo coredumpctl --all dump COREDUMP_COMM=guile \
+              > "$diag_dir/cores/guile.core" 2> "$diag_dir/coredumpctl-dump.log"; then
+              rm -f "$diag_dir/cores/guile.core"
+            fi
+          fi
+        else
+          echo "coredumpctl not available on host" > "$diag_dir/coredumpctl-unavailable.log"
+        fi
+        docker exec guile-fedora mkdir -p "$GITHUB_WORKSPACE/guile/crash-diagnostics"
+        docker cp "$diag_dir/." "guile-fedora:$GITHUB_WORKSPACE/guile/crash-diagnostics"
+        rm -rf "$diag_dir"
       shell: bash
 
     - name: Collect Crash Diagnostics
@@ -208,13 +240,6 @@ jobs:
         } > "$diag_dir/system.txt"
 
         dmesg > "$diag_dir/dmesg.log" 2>&1 || true
-
-        if command -v coredumpctl >/dev/null 2>&1; then
-          coredumpctl list --no-pager > "$diag_dir/coredumpctl-list.log" 2>&1 || true
-          coredumpctl info --no-pager > "$diag_dir/coredumpctl-info.log" 2>&1 || true
-        else
-          echo "coredumpctl not available" > "$diag_dir/coredumpctl-unavailable.log"
-        fi
 
         if [ -f guile/build.log ]; then
           grep -nE 'Segmentation fault|SIGSEGV|core dumped|Aborted' guile/build.log > "$diag_dir/build-crash-lines.log" || true
@@ -237,6 +262,9 @@ jobs:
           core_base="$(basename "$core")"
           file "$core" > "$diag_dir/${core_base}.file.log" 2>&1 || true
           exe_path="$(file "$core" | sed -n "s/.*from '\\(.*\\)'.*/\\1/p")"
+          if [ "$core_base" = guile.core ] && [ -x guile/libguile/.libs/guile ]; then
+            exe_path="$(pwd)/guile/libguile/.libs/guile"
+          fi
 
           if [ -n "$exe_path" ] && [ -x "$exe_path" ]; then
             gdb --batch --quiet "$exe_path" "$core" \
@@ -250,7 +278,6 @@ jobs:
               > "$diag_dir/${core_base}.gdb.log" 2>&1 || true
           fi
         done
-      shell: bash
 
     - name: Upload Crash Diagnostics
       if: success() || failure()
@@ -269,7 +296,6 @@ jobs:
             cat "$log"
           fi
         done
-      shell: bash
 
     - name: Upload Install Log
       if: success() || failure()
@@ -293,4 +319,8 @@ jobs:
   
         echo "--- evaluate (display (+ 1 2)) ---"
         guile -c '(display (+ 1 2)) (newline)'
+
+    - name: Stop Fedora container
+      if: always()
+      run: docker rm --force guile-fedora
       shell: bash
