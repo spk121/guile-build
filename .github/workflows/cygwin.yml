@@ -102,7 +102,7 @@ jobs:
         set -o pipefail
         cd guile
         git config --global --add safe.directory "$(pwd)"
-        make check V=1 2>&1 | tee check.log
+        make -k check V=1 2>&1 | tee check.log
       shell: C:\cygwin\bin\bash.exe -o igncr '{0}'
 
     - name: Upload Check Log
