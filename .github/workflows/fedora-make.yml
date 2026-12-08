@@ -64,6 +64,7 @@ jobs:
         libunistring-devel
         readline-devel
         ncurses-devel
+        glibc-gconv-extra
         texinfo
         coreutils
         sed
