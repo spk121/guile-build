@@ -1,7 +1,6 @@
 name: Fedora Build
 
 on:
-  push:
   schedule:
     - cron: '0 18 * * 0'  # Sunday at 18:00 UTC
   workflow_dispatch:
