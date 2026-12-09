@@ -90,7 +90,7 @@ jobs:
       run: |
         set -o pipefail
         cd guile
-        make check V=1 2>&1 | tee check.log
+        make -k check V=1 2>&1 | tee check.log
       shell: bash
 
     - name: Upload Check Log
